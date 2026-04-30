@@ -12,7 +12,7 @@
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function() {
-        navigator.serviceWorker.register('./service-worker.js')
+        navigator.serviceWorker.register('/city-runner/service-worker.js')
           .then(function(reg) {
             console.log('SW registered:', reg.scope);
           }).catch(function(err) {
@@ -31,11 +31,11 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="City Runner">
-  <link rel="apple-touch-icon" href="assets/icon-192.png">
+  <link rel="apple-touch-icon" href="/city-runner/icon-192.png">
 
   <!-- ── Microsoft Tile (Edge / Windows) ── -->
   <meta name="msapplication-TileColor" content="#0a1628">
-  <meta name="msapplication-TileImage" content="assets/icon-192.png">
+  <meta name="msapplication-TileImage" content="/city-runner/icon-192.png">
 
   <title>City Runner</title>
 

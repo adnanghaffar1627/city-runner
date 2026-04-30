@@ -1,56 +1,41 @@
 /* ═══════════════════════════════════════════════════════════
-   City Runner — Service Worker
+   City Runner — Service Worker  (cache-first, fully offline)
    Hosted at: https://adnanghaffar1627.github.io/city-runner/
-
-   Strategy: cache-first for every game file.
-             On install, ALL assets are pre-cached so the app
-             works fully offline after the first load.
    ═══════════════════════════════════════════════════════════ */
 
-const CACHE_VERSION = 'v3';
-const CACHE_NAME    = 'city-runner-' + CACHE_VERSION;
+const CACHE_NAME = 'city-runner-v3';
 
-// ── Base path MUST match the GitHub Pages sub-folder ─────────
-const BASE = '/city-runner';
-
-// ── Every file the game needs — absolute paths from origin ───
-// Update this list if you add new files and bump CACHE_VERSION.
-const CORE_ASSETS = [
-  BASE + '/',
-  BASE + '/index.html',
-  BASE + '/style.css',
-  BASE + '/game.js',
-  BASE + '/manifest.json',
-  BASE + '/service-worker.js',
-  BASE + '/assets/icon-192.png',
-  BASE + '/assets/icon-512.png',
-  BASE + '/screenshot1.png',
-  BASE + '/screenshot2.png',
-  BASE + '/screenshot_wide.png',
+/* ALL files the game needs — every path is absolute from origin.
+   Bump CACHE_NAME to 'city-runner-v4' whenever you add new files. */
+const CACHE_URLS = [
+  '/city-runner/',
+  '/city-runner/index.html',
+  '/city-runner/style.css',
+  '/city-runner/game.js',
+  '/city-runner/manifest.json',
+  '/city-runner/service-worker.js',
+  '/city-runner/icon-192.png',
+  '/city-runner/icon-512.png',
+  '/city-runner/screenshot1.png',
+  '/city-runner/screenshot2.png',
+  '/city-runner/screenshot_wide.png',
 ];
 
-// ── INSTALL — fetch and cache every asset ────────────────────
+/* ── INSTALL — pre-cache every file listed above ─────────── */
 self.addEventListener('install', function(event) {
-  console.log('[SW] Installing cache:', CACHE_NAME);
   event.waitUntil(
     caches.open(CACHE_NAME)
       .then(function(cache) {
-        console.log('[SW] Pre-caching', CORE_ASSETS.length, 'files');
-        return cache.addAll(CORE_ASSETS);
+        return cache.addAll(CACHE_URLS);
       })
       .then(function() {
-        console.log('[SW] All files cached — activating immediately');
         return self.skipWaiting();
-      })
-      .catch(function(err) {
-        console.error('[SW] Pre-cache failed:', err);
       })
   );
 });
 
-// ── ACTIVATE — delete every old city-runner-* cache ──────────
+/* ── ACTIVATE — delete every old city-runner-* cache ──────── */
 self.addEventListener('activate', function(event) {
-  console.log('[SW] Activating:', CACHE_NAME);
   event.waitUntil(
     caches.keys()
       .then(function(keys) {
@@ -60,56 +45,44 @@ self.addEventListener('activate', function(event) {
               return key.startsWith('city-runner-') && key !== CACHE_NAME;
             })
             .map(function(key) {
-              console.log('[SW] Deleting old cache:', key);
               return caches.delete(key);
             })
         );
       })
       .then(function() {
-        console.log('[SW] Claiming all clients');
         return self.clients.claim();
       })
   );
 });
 
-// ── FETCH — cache-first, network fallback ────────────────────
+/* ── FETCH — cache-first strategy ─────────────────────────── */
 self.addEventListener('fetch', function(event) {
-  // Only handle GET requests
   if (event.request.method !== 'GET') return;
 
   event.respondWith(
     caches.match(event.request, { ignoreSearch: true })
-      .then(function(cached) {
+      .then(function(cachedResponse) {
 
-        // ① Serve from cache immediately (offline-capable)
-        if (cached) {
-          return cached;
+        /* ① Serve from cache — works fully offline */
+        if (cachedResponse) {
+          return cachedResponse;
         }
 
-        // ② Not in cache — try the network
+        /* ② Not in cache — try the network */
         return fetch(event.request)
-          .then(function(response) {
-            // Cache any new valid same-origin response for future offline use
-            if (response && response.status === 200 && response.type === 'basic') {
-              var toCache = response.clone();
+          .then(function(networkResponse) {
+            /* Cache the new response for next time */
+            if (networkResponse && networkResponse.status === 200) {
+              var clone = networkResponse.clone();
               caches.open(CACHE_NAME).then(function(cache) {
-                cache.put(event.request, toCache);
+                cache.put(event.request, clone);
               });
             }
-            return response;
+            return networkResponse;
           })
           .catch(function() {
-            // ③ Offline and not cached — return the app shell for navigations
-            if (event.request.destination === 'document' ||
-                event.request.mode === 'navigate') {
-              return caches.match(BASE + '/index.html');
-            }
-            // For other assets, return a minimal offline response
-            return new Response('Offline', {
-              status: 503,
-              statusText: 'Service Unavailable',
-              headers: { 'Content-Type': 'text/plain' }
-            });
+            /* ③ Offline + not cached — return the app shell */
+            return caches.match('/city-runner/index.html');
           });
       })
   );

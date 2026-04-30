@@ -3,7 +3,7 @@
   "short_name": "CityRunner",
   "description": "5-lane endless runner — dodge traffic across iconic cities",
   "id": "/city-runner/",
-  "start_url": "/city-runner/index.html",
+  "start_url": "/city-runner/",
   "scope": "/city-runner/",
   "display": "standalone",
   "orientation": "portrait",
@@ -14,13 +14,13 @@
   "prefer_related_applications": false,
   "icons": [
     {
-      "src": "assets/icon-192.png",
+      "src": "/city-runner/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "assets/icon-512.png",
+      "src": "/city-runner/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
@@ -28,21 +28,21 @@
   ],
   "screenshots": [
     {
-      "src": "screenshot_wide.png",
+      "src": "/city-runner/screenshot_wide.png",
       "sizes": "1280x720",
       "type": "image/png",
       "form_factor": "wide",
       "label": "City Runner Gameplay"
     },
     {
-      "src": "screenshot1.png",
+      "src": "/city-runner/screenshot1.png",
       "sizes": "540x911",
       "type": "image/png",
       "form_factor": "narrow",
       "label": "City Runner Mobile"
     },
     {
-      "src": "screenshot2.png",
+      "src": "/city-runner/screenshot2.png",
       "sizes": "534x911",
       "type": "image/png",
       "form_factor": "narrow",
