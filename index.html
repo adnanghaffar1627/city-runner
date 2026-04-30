@@ -8,6 +8,25 @@
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#5DCAA5">
 
+  <!-- ── Service Worker registration (in <head> so it registers ASAP) ── -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./service-worker.js')
+        .then(reg => {
+          // Force the new SW to activate immediately when an update is found
+          reg.addEventListener('updatefound', () => {
+            const newSW = reg.installing;
+            newSW.addEventListener('statechange', () => {
+              if (newSW.state === 'installed' && navigator.serviceWorker.controller) {
+                console.log('[SW] New version cached — reload to update.');
+              }
+            });
+          });
+        })
+        .catch(err => console.warn('[SW] Registration failed:', err));
+    }
+  </script>
+
   <!-- ── Standard SEO / social ── -->
   <meta name="description" content="City Runner — 5-lane endless runner with unlockable cities and characters">
   <meta name="application-name" content="City Runner">
@@ -208,13 +227,5 @@
   <p>City Runner requires JavaScript.<br>Please enable it to play.</p>
 </noscript>
 
-<script>
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./service-worker.js')
-        .catch(err => console.warn('SW registration failed:', err));
-    });
-  }
-</script>
 </body>
 </html>
