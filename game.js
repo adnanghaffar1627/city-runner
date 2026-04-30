@@ -211,8 +211,8 @@ class Player {
   }
 
   update(dt) {
-    // Smooth lateral slide
-    this.x += (this.targetX - this.x) * Math.min(1, dt * 14);
+    // Smooth lateral slide — dt*20 gives snappy-but-smooth lane changes
+    this.x += (this.targetX - this.x) * Math.min(1, dt * 20);
 
     // Jump arc
     this._wasJumping = this.jumping;
@@ -283,8 +283,9 @@ class Obstacle {
   offscreen()       { return this.y > VH + 120; }
   hits(p) {
     if (p.jumping && p.jumpH > 30 && this.type === 'barrier') return false;
-    return Math.abs(p.cx - this.cx) < (p.w / 2 + this.w / 2 - 8) &&
-           Math.abs((p.cy + p.h / 2) - this.cy) < (p.h / 2 + this.h / 2 - 6);
+    const xShrink = (p.jumping && p.jumpH > 20) ? 14 : 0;
+    return Math.abs(p.cx - this.cx) < (p.w / 2 + this.w / 2 - 8 - xShrink) &&
+           Math.abs(p.cy - this.cy) < (p.h / 2 + this.h / 2 - 6);
   }
 }
 
@@ -538,7 +539,7 @@ function initGame(charIdx, cityIdx) {
     player:      new Player(charIdx),
     obstacles:   [], coins:[], powerups:[], particles:[],
     buildings:   [], lamps:[],
-    score:0, coinCount:0, level:1, speed:BASE_SPEED,
+    score:0, coinCount:0, coinFrac:0, level:1, speed:BASE_SPEED,
     dist:0, roadOffset:0, cloudOffset:0,
     spawnTimer:0, coinTimer:0, puTimer:0,
     lampTimer:0, buildTimer:0, crosswalkOffset:0,
@@ -644,7 +645,10 @@ function update(dt) {
   G.coins.forEach(c => {
     if (c.collected || !c.hits(p)) return;
     c.collected = true;
-    G.coinCount += p.char.id === 'vip' ? Math.ceil(1.2) : 1;
+    G.coinFrac += p.char.id === 'vip' ? 1.2 : 1;
+    const whole = Math.floor(G.coinFrac);
+    G.coinCount += whole;
+    G.coinFrac  -= whole;
     sndCoin();
     spawnParticles(c.x, c.y, '#ffd700', 5);
   });
@@ -920,11 +924,11 @@ function drawPlayer() {
     ctx.globalAlpha = 0.4;
     ctx.strokeStyle = p.char.color;
     ctx.lineWidth   = 3;
-    ctx.beginPath(); ctx.arc(~~p.cx, ~~(p.cy - p.jumpH + p.h/2), 26, 0, 6.2832); ctx.stroke();
+    ctx.beginPath(); ctx.arc(~~p.cx, ~~p.cy, 26, 0, 6.2832); ctx.stroke();
     ctx.globalAlpha = 1;
   }
 
-  ctx.translate(~~p.cx, ~~(p.cy - p.jumpH));
+  ctx.translate(~~p.cx, ~~p.cy);
 
   // Shield bubble
   if (p.shield > 0) {
