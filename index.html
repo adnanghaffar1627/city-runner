@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+
+  <!-- ── PWA core ── -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#5DCAA5">
+
+  <!-- ── Standard SEO / social ── -->
+  <meta name="description" content="City Runner — 5-lane endless runner with unlockable cities and characters">
+  <meta name="application-name" content="City Runner">
+  <meta name="mobile-web-app-capable" content="yes">
+
+  <!-- ── iOS PWA ── -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="City Runner">
+  <link rel="apple-touch-icon" href="assets/icon-192.png">
+
+  <!-- ── Microsoft Tile (Edge / Windows) ── -->
+  <meta name="msapplication-TileColor" content="#0a1628">
+  <meta name="msapplication-TileImage" content="assets/icon-192.png">
+
+  <title>City Runner</title>
+
+  <!--
+    ╔══════════════════════════════════════════════════╗
+    ║  AdMob Banner Ad (top)                           ║
+    ║  Replace data-ad-* with your real unit IDs       ║
+    ║  and load the AdMob SDK script below             ║
+    ╚══════════════════════════════════════════════════╝
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"
+            data-ad-client="ca-pub-XXXXXXXXXXXXXXXX"></script>
+  -->
+
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- ═══════════════════════════════════════════════
+       AD BANNERS  (placeholder — swap for AdMob SDK)
+       ═══════════════════════════════════════════════ -->
+  <div class="ad-banner top"    id="adTop">📢 ADMOB BANNER AD — 320×50</div>
+  <div class="ad-banner bottom" id="adBottom">📢 ADMOB BANNER AD — 320×50</div>
+
+  <!-- ═══════════════════════════════════════════════
+       MAIN MENU
+       ═══════════════════════════════════════════════ -->
+  <div class="screen" id="menuScreen">
+    <!-- Animated city skyline drawn by game.js -->
+    <canvas id="menuBg" style="position:absolute;top:0;left:0;width:100%;height:100%;z-index:0"></canvas>
+
+    <div class="menu-content">
+      <div class="game-title">CITY<br>RUNNER</div>
+      <div class="game-tagline">Endless Urban Survival</div>
+
+      <div class="coin-strip">
+        <span class="coin-dot"></span>
+        <span id="menuCoins">0</span>&nbsp;Coins
+      </div>
+
+      <button class="btn btn-primary"
+              onclick="showScreen('charScreen')"
+              style="width:200px;font-size:20px;padding:18px">▶ PLAY</button>
+
+      <div class="nav-row">
+        <button class="btn btn-ghost btn-sm" onclick="showScreen('leaderboardScreen')">🏆 Scores</button>
+        <button class="btn btn-ghost btn-sm" onclick="showScreen('cityScreen')">🌆 Cities</button>
+      </div>
+
+      <div style="margin-top:20px;color:rgba(255,255,255,0.25);font-size:11px;letter-spacing:2px">
+        BEST:&nbsp;<span id="menuBest">0</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════
+       CHARACTER SELECT
+       ═══════════════════════════════════════════════ -->
+  <div class="screen hidden" id="charScreen">
+    <div class="screen-title">Choose Runner</div>
+    <div class="char-grid" id="charGrid"></div>
+    <div style="color:#888;font-size:12px;margin-bottom:16px" id="charDesc">
+      Default runner — ready to go
+    </div>
+    <div class="nav-row">
+      <button class="btn btn-primary" onclick="startGame()">START RUNNING</button>
+      <button class="btn btn-ghost btn-sm" onclick="showScreen('menuScreen')">← Back</button>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════
+       CITY SELECT
+       ═══════════════════════════════════════════════ -->
+  <div class="screen hidden" id="cityScreen">
+    <div class="screen-title">🌆 Select City</div>
+    <div class="city-grid" id="cityGrid"></div>
+    <div style="color:#888;font-size:12px;margin-bottom:16px;text-align:center" id="cityDesc"></div>
+    <button class="btn btn-ghost btn-sm" onclick="showScreen('menuScreen')">← Back</button>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════
+       LEADERBOARD
+       ═══════════════════════════════════════════════ -->
+  <div class="screen hidden" id="leaderboardScreen">
+    <div class="screen-title">🏆 Leaderboard</div>
+    <div class="lb-wrap" id="lbList"></div>
+    <button class="btn btn-ghost btn-sm" style="margin-top:16px"
+            onclick="showScreen('menuScreen')">← Back</button>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════
+       GAME CANVAS  (hidden until game starts)
+       ═══════════════════════════════════════════════ -->
+  <canvas id="gameCanvas" style="display:none"></canvas>
+
+  <!-- HUD overlay (shown during play) -->
+  <div id="hud" style="display:none">
+    <div class="hud-top">
+      <div>
+        <div class="hud-score" id="hudScore">0</div>
+        <div class="hud-level" id="hudLevel">LEVEL 1</div>
+        <div class="hud-lives" id="hudLives"></div>
+        <div class="hud-dj" id="djIndicator" style="opacity:0.4"></div>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
+        <div class="hud-coins">🪙 <span id="hudCoins">0</span></div>
+        <div class="powerup-bar" id="powerupBar"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause toggle button -->
+  <div id="pauseBtn" onclick="togglePause()">⏸</div>
+
+  <!-- Level-up animation -->
+  <div id="lvlupOverlay">
+    <div class="lvl-text">LEVEL UP!</div>
+    <div class="lvl-sub" id="lvlupSub"></div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════
+       PAUSE SCREEN
+       ═══════════════════════════════════════════════ -->
+  <div id="pauseScreen">
+    <div style="color:#fff;font-size:28px;font-weight:800;margin-bottom:20px">PAUSED</div>
+    <button class="btn btn-primary"    onclick="togglePause()">▶ Resume</button>
+    <button class="btn btn-ghost btn-sm" onclick="quitToMenu()">🏠 Main Menu</button>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════
+       GAME OVER
+       ═══════════════════════════════════════════════ -->
+  <div class="screen hidden" id="gameOverScreen">
+    <div class="go-title">GAME OVER</div>
+
+    <div class="stats-row">
+      <div class="stat-box"><div class="stat-val" id="goScore">0</div><div class="stat-lbl">Score</div></div>
+      <div class="stat-box"><div class="stat-val" id="goCoins">0</div><div class="stat-lbl">Coins</div></div>
+      <div class="stat-box"><div class="stat-val" id="goLevel">1</div><div class="stat-lbl">Level</div></div>
+    </div>
+
+    <div class="new-best" id="newBest" style="display:none">★ NEW BEST SCORE! ★</div>
+    <div style="color:#888;font-size:13px;margin:8px 0 16px" id="goBest">Best: 0</div>
+
+    <!--
+      Rewarded Ad button — calls watchRewardedAd() which you replace with
+      your real AdMob Rewarded Ad unit trigger
+    -->
+    <button class="btn btn-reward" onclick="watchRewardedAd()">📺 Watch Ad → +1 Life</button>
+
+    <div class="nav-row">
+      <button class="btn btn-primary"    onclick="startGame()">▶ Play Again</button>
+      <button class="btn btn-ghost btn-sm" onclick="showScreen('menuScreen')">🏠 Menu</button>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════
+       INTERSTITIAL AD  (shown on game over, 5-s timer)
+       Replace .int-box content with real AdMob call
+       ═══════════════════════════════════════════════ -->
+  <div id="intAd">
+    <div class="int-box">
+      <div class="int-icon">📱</div>
+      <div class="int-title">Advertisement</div>
+      <div style="color:#888;font-size:12px;line-height:1.6">
+        Google AdMob Interstitial<br>Full-Screen Ad Placeholder<br><br>
+        Integrate AdMob SDK to<br>display real ads here
+      </div>
+      <div class="int-close" id="intTimer">Close in 5s…</div>
+    </div>
+    <button class="btn btn-ghost btn-sm"
+            style="margin-top:16px;display:none"
+            id="intCloseBtn"
+            onclick="closeInterstitial()">✕ Close</button>
+  </div>
+
+</div><!-- #app -->
+
+<!-- Game logic — loaded last so DOM is ready -->
+<script src="game.js"></script>
+
+<noscript>
+  <style>body{display:flex;align-items:center;justify-content:center;height:100vh;margin:0;background:#0a1628;color:#5DCAA5;font-family:sans-serif;text-align:center}</style>
+  <p>City Runner requires JavaScript.<br>Please enable it to play.</p>
+</noscript>
+
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./service-worker.js')
+        .catch(err => console.warn('SW registration failed:', err));
+    });
+  }
+</script>
+</body>
+</html>
