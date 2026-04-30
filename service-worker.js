@@ -1,87 +1,116 @@
-/* ═══════════════════════════════════════════════════════
+/* ═══════════════════════════════════════════════════════════
    City Runner — Service Worker
-   Strategy : cache-first for all game assets.
-              Network fallback caches fresh responses.
-              Old cache versions are purged on activate.
-   ═══════════════════════════════════════════════════════ */
+   Hosted at: https://adnanghaffar1627.github.io/city-runner/
 
-// ── Version this string whenever you deploy new files ──
-const CACHE_VERSION = 'v2';
-const CACHE_NAME    = `city-runner-${CACHE_VERSION}`;
+   Strategy: cache-first for every game file.
+             On install, ALL assets are pre-cached so the app
+             works fully offline after the first load.
+   ═══════════════════════════════════════════════════════════ */
 
-// Every file the game needs to run fully offline
+const CACHE_VERSION = 'v3';
+const CACHE_NAME    = 'city-runner-' + CACHE_VERSION;
+
+// ── Base path MUST match the GitHub Pages sub-folder ─────────
+const BASE = '/city-runner';
+
+// ── Every file the game needs — absolute paths from origin ───
+// Update this list if you add new files and bump CACHE_VERSION.
 const CORE_ASSETS = [
-  './',
-  './index.html',
-  './style.css',
-  './game.js',
-  './manifest.json',
-  './service-worker.js',
-  './assets/icon-192.png',
-  './assets/icon-512.png',
+  BASE + '/',
+  BASE + '/index.html',
+  BASE + '/style.css',
+  BASE + '/game.js',
+  BASE + '/manifest.json',
+  BASE + '/service-worker.js',
+  BASE + '/assets/icon-192.png',
+  BASE + '/assets/icon-512.png',
+  BASE + '/screenshot1.png',
+  BASE + '/screenshot2.png',
+  BASE + '/screenshot_wide.png',
 ];
 
-// ── Install: pre-cache every core asset ──────────────────
-self.addEventListener('install', event => {
+// ── INSTALL — fetch and cache every asset ────────────────────
+self.addEventListener('install', function(event) {
+  console.log('[SW] Installing cache:', CACHE_NAME);
   event.waitUntil(
-    caches
-      .open(CACHE_NAME)
-      .then(cache => cache.addAll(CORE_ASSETS))
-      .then(() => self.skipWaiting())   // activate immediately, don't wait for old SW to die
+    caches.open(CACHE_NAME)
+      .then(function(cache) {
+        console.log('[SW] Pre-caching', CORE_ASSETS.length, 'files');
+        return cache.addAll(CORE_ASSETS);
+      })
+      .then(function() {
+        console.log('[SW] All files cached — activating immediately');
+        return self.skipWaiting();
+      })
+      .catch(function(err) {
+        console.error('[SW] Pre-cache failed:', err);
+      })
   );
 });
 
-// ── Activate: delete every cache that isn't current ──────
-self.addEventListener('activate', event => {
+// ── ACTIVATE — delete every old city-runner-* cache ──────────
+self.addEventListener('activate', function(event) {
+  console.log('[SW] Activating:', CACHE_NAME);
   event.waitUntil(
-    caches
-      .keys()
-      .then(keys =>
-        Promise.all(
+    caches.keys()
+      .then(function(keys) {
+        return Promise.all(
           keys
-            .filter(key => key.startsWith('city-runner-') && key !== CACHE_NAME)
-            .map(key => {
-              console.log('[SW] Removing old cache:', key);
+            .filter(function(key) {
+              return key.startsWith('city-runner-') && key !== CACHE_NAME;
+            })
+            .map(function(key) {
+              console.log('[SW] Deleting old cache:', key);
               return caches.delete(key);
             })
-        )
-      )
-      .then(() => self.clients.claim())  // take control of all open tabs right away
+        );
+      })
+      .then(function() {
+        console.log('[SW] Claiming all clients');
+        return self.clients.claim();
+      })
   );
 });
 
-// ── Fetch: cache-first, then network ─────────────────────
-self.addEventListener('fetch', event => {
-  // Ignore non-GET and cross-origin requests
+// ── FETCH — cache-first, network fallback ────────────────────
+self.addEventListener('fetch', function(event) {
+  // Only handle GET requests
   if (event.request.method !== 'GET') return;
-  if (!event.request.url.startsWith(self.location.origin)) return;
 
   event.respondWith(
-    caches.match(event.request).then(cached => {
-      // Serve from cache immediately if available
-      if (cached) return cached;
+    caches.match(event.request, { ignoreSearch: true })
+      .then(function(cached) {
 
-      // Nothing cached — go to network
-      return fetch(event.request)
-        .then(response => {
-          // Only cache valid same-origin responses
-          if (
-            response &&
-            response.status === 200 &&
-            response.type === 'basic'
-          ) {
-            const toCache = response.clone();
-            caches.open(CACHE_NAME).then(cache => cache.put(event.request, toCache));
-          }
-          return response;
-        })
-        .catch(() => {
-          // Fully offline fallback — return the cached shell for page navigations
-          if (event.request.destination === 'document') {
-            return caches.match('./index.html');
-          }
-          // For other assets (images, etc.) just let it fail silently
-        });
-    })
+        // ① Serve from cache immediately (offline-capable)
+        if (cached) {
+          return cached;
+        }
+
+        // ② Not in cache — try the network
+        return fetch(event.request)
+          .then(function(response) {
+            // Cache any new valid same-origin response for future offline use
+            if (response && response.status === 200 && response.type === 'basic') {
+              var toCache = response.clone();
+              caches.open(CACHE_NAME).then(function(cache) {
+                cache.put(event.request, toCache);
+              });
+            }
+            return response;
+          })
+          .catch(function() {
+            // ③ Offline and not cached — return the app shell for navigations
+            if (event.request.destination === 'document' ||
+                event.request.mode === 'navigate') {
+              return caches.match(BASE + '/index.html');
+            }
+            // For other assets, return a minimal offline response
+            return new Response('Offline', {
+              status: 503,
+              statusText: 'Service Unavailable',
+              headers: { 'Content-Type': 'text/plain' }
+            });
+          });
+      })
   );
 });
